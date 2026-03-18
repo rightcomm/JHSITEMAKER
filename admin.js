@@ -1,4 +1,9 @@
 const AUTH_KEY = "atelier-ledger-admin-auth";
+const CLOUD_PROJECT_KEY = "default";
+const CLOUD_TABLE = "site_projects";
+const supabaseClient = window.supabase && window.SUPABASE_URL && window.SUPABASE_ANON_KEY
+  ? window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY)
+  : null;
 
 const authScreen = document.querySelector("[data-auth-screen]");
 const adminApp = document.querySelector("[data-admin-app]");
@@ -263,6 +268,8 @@ state = hydrateObjectUploadsIntoState(state);
 let dragState = null;
 let uploadTargetObjectId = "";
 let autosaveTimer = null;
+let cloudSaveTimer = null;
+let currentUser = null;
 let previewDevice = "desktop";
 let compositionLock = false;
 let pendingRender = false;
@@ -298,6 +305,43 @@ function syncPageObjectOrders() {
   }));
 }
 
+async function loadCloudStateForUser(user) {
+  if (!supabaseClient || !user?.id) return;
+  const { data, error } = await supabaseClient
+    .from(CLOUD_TABLE)
+    .select("site_data")
+    .eq("user_id", user.id)
+    .eq("project_key", CLOUD_PROJECT_KEY)
+    .maybeSingle();
+  if (error) {
+    console.warn("cloud load failed", error.message);
+    return;
+  }
+  if (data?.site_data) {
+    state = hydrateObjectUploadsIntoState(window.AtelierStore.migrateSiteData(data.site_data));
+  }
+}
+
+function queueCloudSave() {
+  if (!supabaseClient || !currentUser?.id) return;
+  window.clearTimeout(cloudSaveTimer);
+  cloudSaveTimer = window.setTimeout(async () => {
+    const payload = {
+      user_id: currentUser.id,
+      project_key: CLOUD_PROJECT_KEY,
+      site_data: state,
+      updated_at: new Date().toISOString()
+    };
+    const { error } = await supabaseClient.from(CLOUD_TABLE).upsert(payload, { onConflict: "user_id,project_key" });
+    if (error) {
+      console.warn("cloud save failed", error.message);
+      if (saveIndicator) saveIndicator.textContent = `클라우드 저장 실패: ${error.message}`;
+      return;
+    }
+    if (saveIndicator) saveIndicator.textContent = `${i18n[language].autosaved} (cloud)`;
+  }, 1000);
+}
+
 function saveState() {
   syncPageObjectOrders();
   state.meta = {
@@ -310,6 +354,7 @@ function saveState() {
   window.clearTimeout(autosaveTimer);
   autosaveTimer = window.setTimeout(() => {
     state = hydrateObjectUploadsIntoState(window.AtelierStore.saveSite(state));
+    queueCloudSave();
     if (saveIndicator) saveIndicator.textContent = i18n[language].autosaved;
   }, AUTOSAVE_DELAY);
 }
@@ -324,6 +369,7 @@ function forceSaveState() {
     currentSectionId: selection.sectionId || ""
   };
   state = hydrateObjectUploadsIntoState(window.AtelierStore.saveSite(state));
+  queueCloudSave();
   if (saveIndicator) saveIndicator.textContent = i18n[language].autosaved;
 }
 
@@ -1265,10 +1311,28 @@ function objectLabel(kind) {
   return labels[kind] || kind;
 }
 
-function checkAuth() {
-  const ok = sessionStorage.getItem(AUTH_KEY) === "true";
-  authScreen.hidden = ok;
-  adminApp.hidden = !ok;
+function checkAuth(ok) {
+  const isOk = Boolean(ok);
+  authScreen.hidden = isOk;
+  adminApp.hidden = !isOk;
+}
+
+async function initAuthSession() {
+  if (!supabaseClient) {
+    checkAuth(false);
+    if (loginError) {
+      loginError.hidden = false;
+      loginError.textContent = "Supabase 설정이 없어 로그인할 수 없습니다.";
+    }
+    return;
+  }
+  const { data } = await supabaseClient.auth.getSession();
+  currentUser = data?.session?.user || null;
+  checkAuth(Boolean(currentUser));
+  if (currentUser) {
+    await loadCloudStateForUser(currentUser);
+    renderApp();
+  }
 }
 
 function setLanguage(next) {
@@ -3162,21 +3226,44 @@ function commitInlineObjectTextEdit(target) {
   updateObjectContent(objectId, { text: nextText });
 }
 
-loginForm.addEventListener("submit", (event) => {
+loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const data = new FormData(loginForm);
-  if (data.get("email") !== "admin@atelierledger.com" || data.get("password") !== (state.site.security.adminPassword || "atelier2026")) {
+  if (!supabaseClient) {
     loginError.hidden = false;
-    loginError.textContent = "로그인 정보가 올바르지 않습니다.";
+    loginError.textContent = "Supabase 설정이 없습니다.";
     return;
   }
-  sessionStorage.setItem(AUTH_KEY, "true");
-  checkAuth();
+  const data = new FormData(loginForm);
+  const email = String(data.get("email") || "").trim();
+  const password = String(data.get("password") || "").trim();
+  loginError.hidden = true;
+
+  let signIn = await supabaseClient.auth.signInWithPassword({ email, password });
+  if (signIn.error) {
+    const signUp = await supabaseClient.auth.signUp({ email, password });
+    if (signUp.error) {
+      loginError.hidden = false;
+      loginError.textContent = signIn.error?.message || signUp.error.message || "로그인 실패";
+      return;
+    }
+    signIn = await supabaseClient.auth.signInWithPassword({ email, password });
+    if (signIn.error) {
+      loginError.hidden = false;
+      loginError.textContent = signIn.error.message || "로그인 실패";
+      return;
+    }
+  }
+
+  currentUser = signIn.data?.user || null;
+  await loadCloudStateForUser(currentUser);
+  checkAuth(Boolean(currentUser));
+  renderApp();
 });
 
-document.querySelector("[data-logout]").addEventListener("click", () => {
-  sessionStorage.removeItem(AUTH_KEY);
-  checkAuth();
+document.querySelector("[data-logout]").addEventListener("click", async () => {
+  if (supabaseClient) await supabaseClient.auth.signOut();
+  currentUser = null;
+  checkAuth(false);
 });
 
 languageSwitch.addEventListener("change", (event) => setLanguage(event.target.value));
@@ -3736,5 +3823,6 @@ uploadInput.addEventListener("change", async (event) => {
 });
 
 setLanguage("ko");
-checkAuth();
+checkAuth(false);
 renderApp();
+initAuthSession();
