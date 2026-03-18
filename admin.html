@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Atelier Ledger Admin Builder</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body data-page="admin">
+    <div class="admin-auth" data-auth-screen>
+      <div class="auth-card">
+        <p class="eyebrow">Admin Access</p>
+        <h1>Atelier Ledger Builder</h1>
+        <p class="auth-text">관리자 전용 사이트 빌더입니다. 페이지 구조, 메뉴, 섹션, 오브젝트까지 전체 사이트를 수정할 수 있습니다.</p>
+        <form class="auth-form" data-login-form>
+          <label>
+            Email
+            <input type="email" name="email" value="admin@atelierledger.com" required />
+          </label>
+          <label>
+            Password
+            <input type="password" name="password" placeholder="atelier2026" required />
+          </label>
+          <button class="button button-primary" type="submit">Sign In</button>
+        </form>
+        <p class="auth-hint">Demo ID: <code>admin@atelierledger.com</code> / PW: <code>atelier2026</code></p>
+        <p class="auth-error" data-login-error hidden></p>
+      </div>
+    </div>
+
+    <div class="admin-app admin-builder-app" data-admin-app hidden>
+      <header class="admin-header">
+        <div class="admin-title">
+          <span class="brand-mark">AL</span>
+          <div>
+            <strong data-i18n="adminTitle">관리자 사이트 빌더</strong>
+            <small data-i18n="adminSubtitle">사이트 구조와 페이지 시스템을 직접 설계하는 관리자 모드</small>
+          </div>
+        </div>
+        <div class="admin-header-actions">
+          <div class="builder-context" data-current-context></div>
+          <label class="language-switch">
+            <span data-i18n="languageLabel">언어</span>
+            <select data-language-switch>
+              <option value="ko">한국어</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+          <a class="mode-link" href="./index.html" target="_blank" rel="noreferrer" data-i18n="preview">미리보기</a>
+          <button class="mode-link" type="button" data-logout data-i18n="logout">로그아웃</button>
+        </div>
+      </header>
+
+      <section class="builder-modebar admin-panel">
+        <div class="mode-pills" data-mode-pills></div>
+        <div class="save-indicator" data-save-indicator>자동 저장됨</div>
+      </section>
+
+      <main class="builder-layout">
+        <aside class="builder-left">
+          <section class="admin-panel">
+            <div class="builder-sidebar-tabs">
+              <button type="button" class="sidebar-tab active" data-sidebar-tab="structure">구조</button>
+              <button type="button" class="sidebar-tab" data-sidebar-tab="elements">요소</button>
+            </div>
+            <div class="sidebar-view active" data-sidebar-view="structure">
+              <div class="panel-head">
+                <div>
+                  <span class="panel-label" data-i18n="inspectorLabel">스타일 패널</span>
+                  <h3 data-i18n="selectedItem">선택 항목</h3>
+                </div>
+              </div>
+              <div class="inspector-empty" data-empty-state data-i18n="emptyInspector">사이트, 페이지, 섹션, 오브젝트 중 하나를 선택하면 해당 설정이 표시됩니다.</div>
+              <form class="inspector-form inspector-form-inline" data-inspector hidden></form>
+              <div class="panel-divider"></div>
+              <div class="panel-head">
+                <div>
+                  <span class="panel-label" data-i18n="layersLabel">레이어</span>
+                  <h3 data-i18n="layerManager">레이어 관리</h3>
+                </div>
+                <div class="canvas-actions layer-side-tools">
+                  <button type="button" data-action="duplicate-layer" data-i18n="duplicate">복제</button>
+                  <button type="button" data-action="delete-layer" data-i18n="delete">삭제</button>
+                </div>
+              </div>
+              <div class="layer-list layer-list-inline" data-layer-list></div>
+              <div class="panel-divider"></div>
+              <div class="panel-head">
+                <div>
+                  <span class="panel-label" data-i18n="structurePanel">구조 패널</span>
+                  <h3 data-i18n="pageManagement">페이지 관리</h3>
+                </div>
+                <button type="button" class="panel-action" data-action="add-page" data-i18n="addPage">페이지 추가</button>
+              </div>
+              <div class="builder-page-list" data-page-list></div>
+            </div>
+
+            <div class="sidebar-view" data-sidebar-view="elements">
+              <div class="panel-head">
+                <div>
+                  <span class="panel-label">오브젝트 도구</span>
+                  <h3>요소 추가</h3>
+                </div>
+              </div>
+              <div class="object-tool-grid">
+                <button type="button" class="object-tool" data-action="add-heading"><strong>헤딩</strong><span>굵은 타이틀 텍스트</span></button>
+                <button type="button" class="object-tool" data-action="add-paragraph"><strong>본문</strong><span>단락, 설명 텍스트</span></button>
+                <button type="button" class="object-tool" data-action="add-button"><strong>버튼</strong><span>CTA와 링크 액션</span></button>
+                <button type="button" class="object-tool" data-action="add-menu"><strong>메뉴</strong><span>페이지 링크 묶음</span></button>
+                <button type="button" class="object-tool" data-action="add-icon"><strong>아이콘</strong><span>심볼, 로고, 뱃지</span></button>
+                <button type="button" class="object-tool" data-action="add-card"><strong>카드</strong><span>정보 박스와 리스트 셀</span></button>
+                <button type="button" class="object-tool" data-action="add-badge"><strong>배지</strong><span>라벨, 상태 태그</span></button>
+                <button type="button" class="object-tool" data-action="add-divider"><strong>디바이더</strong><span>구분선과 여백 흐름</span></button>
+                <button type="button" class="object-tool" data-action="add-shape"><strong>도형</strong><span>사각형, 원형, 선</span></button>
+                <button type="button" class="object-tool" data-action="add-frame"><strong>컨테이너</strong><span>배경 블록, 그룹 래퍼</span></button>
+                <button type="button" class="object-tool" data-action="add-decor"><strong>장식</strong><span>분리선, 그래픽 포인트</span></button>
+                <button type="button" class="object-tool" data-action="trigger-upload"><strong>이미지</strong><span>업로드 후 바로 배치</span></button>
+              </div>
+            </div>
+          </section>
+        </aside>
+
+        <section class="builder-center">
+          <section class="admin-panel">
+            <div class="panel-head">
+              <div>
+                <span class="panel-label" data-i18n="workspaceLabel">페이지 빌더</span>
+                <h3 data-i18n="workspaceTitle">빌더 워크스페이스</h3>
+              </div>
+            </div>
+            <input id="image-upload" type="file" accept="image/*" hidden />
+            <div class="workspace-shell">
+              <div class="quick-action-bar" data-quick-actions></div>
+              <div class="page-stage" data-page-stage></div>
+            </div>
+          </section>
+        </section>
+
+        <aside class="builder-right">
+          <section class="admin-panel">
+            <div class="panel-head">
+              <div>
+                <span class="panel-label" data-i18n="globalSettings">전역 설정</span>
+                <h3 data-i18n="siteSettings">사이트 설정</h3>
+              </div>
+            </div>
+            <form class="content-form" data-global-form></form>
+          </section>
+        </aside>
+      </main>
+    </div>
+
+    <script src="./schema.js"></script>
+    <script src="./migrate.js"></script>
+    <script src="./admin.js"></script>
+  </body>
+</html>
